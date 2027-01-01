@@ -45,6 +45,7 @@ function clearHighlight() {
 function play(startIndex) {
   // 送れなかったときに send が ▶ に戻すので、先に ■ にしておく
   controls.setPlaying(true);
+  controls.startLoading();
   send({
     type: 'play',
     texts: paragraphs.map((p) => p.text),
@@ -76,7 +77,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       // 設定画面が、いま開いている作品の辞書を表示するために問い合わせる
       sendResponse(findWork(document));
       break;
+    case 'waiting':
+      controls.startLoading();
+      break;
     case 'reading':
+      controls.stopLoading();
       highlight(msg.index);
       break;
     case 'episodeEnd':

@@ -1,6 +1,6 @@
 import { PLAYBACK_FAILED, Player } from './player.js';
 import { applyDictionary } from './dictionary.js';
-import { synthesize } from './voicevox.js';
+import { playbackRate, synthesize } from './engine.js';
 
 const audio = new Audio();
 let settings = null;
@@ -24,6 +24,7 @@ function play(blob) {
     audio.onended = () => finish();
     audio.onerror = () => finish(new Error(PLAYBACK_FAILED));
     audio.src = url;
+    audio.playbackRate = playbackRate(settings); // src を変えると等速に戻るので毎回設定する
     audio.play().catch(() => finish(new Error(PLAYBACK_FAILED)));
   });
 }
@@ -38,10 +39,10 @@ function emit(event, extra = {}) {
 }
 
 const player = new Player({
-  synthesize: (text) =>
-    synthesize(settings.engineUrl, applyDictionary(text, settings.dictionary), settings.speaker, settings.speed),
+  synthesize: (text) => synthesize(settings, applyDictionary(text, settings.dictionary)),
   play,
   stopAudio,
+  onWaiting: () => emit('waiting'),
   onReading: (index) => emit('reading', { index }),
   onEnded: () => emit('ended'),
   onError: (error) => emit('error', { message: error.message }),
@@ -58,14 +59,16 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   } else if (msg.type === 'stop') {
     player.stop();
   } else if (msg.type === 'settings' && settings) {
-    // 再生中の設定変更。声・速度・辞書は次の単位から、段落の間は次の切れ目から反映する
-    const { speaker, speed, paragraphPause, dictionary } = msg.settings;
-    const nextSpeaker = speaker ?? settings.speaker;
+    // 再生中の設定変更。声・速度・辞書は次の単位から、段落の間は次の切れ目から反映する。
+    // 再生側で速度を変えるエンジンの速度だけは、合成し直さずに再生中の文から反映する
+    const { voice, speed, paragraphPause, dictionary } = msg.settings;
+    const nextVoice = voice ?? settings.voice;
     const voiceChanged =
-      nextSpeaker !== settings.speaker ||
-      speed !== settings.speed ||
+      nextVoice !== settings.voice ||
+      (speed !== settings.speed && settings.type !== 'openai') ||
       JSON.stringify(dictionary) !== JSON.stringify(settings.dictionary);
-    settings = { ...settings, speaker: nextSpeaker, speed, paragraphPause, dictionary };
+    settings = { ...settings, voice: nextVoice, speed, paragraphPause, dictionary };
+    audio.playbackRate = playbackRate(settings);
     player.setParagraphPause(paragraphPause * 1000);
     if (voiceChanged) player.refresh();
   }

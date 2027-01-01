@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "カクヨム読み上げ（非公式）",
   "version": "0.1.0",
-  "description": "カクヨムの小説を VOICEVOX で読み上げ、話の終わりで次のエピソードへ自動で進みます。カクヨム公式とは関係ありません。",
+  "description": "カクヨムの小説を VOICEVOX などの音声エンジンで読み上げ、話の終わりで次のエピソードへ自動で進みます。カクヨム公式とは関係ありません。",
   "minimum_chrome_version": "116",
   "permissions": [
     "storage",

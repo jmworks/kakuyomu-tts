@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ENGINE_UNREACHABLE, EngineError, getSpeakers, synthesize } from '../src/voicevox.js';
+import { ENGINE_UNREACHABLE, EngineError } from '../src/http.js';
+import { getSpeakers, synthesize } from '../src/voicevox.js';
 
 const ENGINE = 'http://127.0.0.1:50021';
 

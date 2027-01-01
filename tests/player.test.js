@@ -22,6 +22,7 @@ function createHarness({ failOn } = {}) {
         }),
     ),
     stopAudio: vi.fn(() => finishCurrent?.()),
+    onWaiting: vi.fn(() => log.push('waiting')),
     onReading: vi.fn((index) => log.push(`reading:${index}`)),
     onEnded: vi.fn(() => log.push('ended')),
     onError: vi.fn((e) => log.push(`error:${e.message}`)),
@@ -54,6 +55,18 @@ describe('Player', () => {
       'reading:2',
       'ended',
     ]);
+  });
+
+  it('音声ができていないときだけ waiting を出す', async () => {
+    const { player, log, finish } = createHarness();
+    const done = player.start(units);
+    await finish();
+    await finish();
+    await finish();
+    await done;
+    // 2 つ目以降は再生中に先読みが終わっているので出さない
+    expect(log.filter((l) => l === 'waiting')).toHaveLength(1);
+    expect(log.indexOf('waiting')).toBeLessThan(log.indexOf('reading:0'));
   });
 
   it('再生中に次の単位を先読みする', async () => {

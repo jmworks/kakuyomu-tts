@@ -1,6 +1,10 @@
 export const DEFAULTS = {
+  engineType: 'voicevox', // 'voicevox'（互換エンジンを含む）か 'openai'（OpenAI 互換 API）
   engineUrl: 'http://127.0.0.1:50021',
   speaker: null,
+  openaiUrl: 'http://127.0.0.1:8088',
+  openaiModel: null, // null ならエンジンの一覧の先頭
+  openaiVoice: null,
   speed: 1.0,
   paragraphPause: 1.0, // 段落の間の無音（秒）
   browserVoice: null,

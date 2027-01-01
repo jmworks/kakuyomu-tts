@@ -27,16 +27,38 @@ export function createControls({ onPlay, onStop, onSettings }) {
     <style>${STYLE}</style>
     <div class="box">
       <div class="msg" role="status" hidden></div>
+      <div class="msg loading" hidden></div>
       <button type="button" class="settings" title="読み上げの設定" aria-label="読み上げの設定">⚙</button>
       <button type="button" class="play"></button>
     </div>`;
   const button = root.querySelector('.play');
   const msg = root.querySelector('.msg');
+  const loading = root.querySelector('.loading');
   let playing = false;
   let timer = null;
+  let loadingTimer = null;
+
+  // 音声ができるのを待っている間、経過秒数を出す。待ち始めの知らせが重なっても数え直さない
+  function startLoading() {
+    if (!playing || loadingTimer !== null) return;
+    const startedAt = Date.now();
+    const update = () => {
+      loading.textContent = `読み込み中… ${Math.floor((Date.now() - startedAt) / 1000)}秒`;
+    };
+    update();
+    loading.hidden = false;
+    loadingTimer = setInterval(update, 1000);
+  }
+
+  function stopLoading() {
+    clearInterval(loadingTimer);
+    loadingTimer = null;
+    loading.hidden = true;
+  }
 
   function setPlaying(value) {
     playing = value;
+    if (!value) stopLoading();
     const label = value ? '読み上げ停止' : '読み上げ開始';
     button.textContent = value ? '■' : '▶';
     button.title = label;
@@ -50,6 +72,8 @@ export function createControls({ onPlay, onStop, onSettings }) {
 
   return {
     setPlaying,
+    startLoading,
+    stopLoading,
     showMessage(text, { sticky = false } = {}) {
       msg.textContent = text;
       msg.hidden = false;

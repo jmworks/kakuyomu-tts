@@ -1,6 +1,6 @@
 import { PLAYBACK_FAILED } from './player.js';
 
-// VOICEVOX が使えないときの代わりに OS の音声（chrome.tts）で読む。
+// 音声エンジンが使えないときの代わりに OS の音声（chrome.tts）で読む。
 // ネットワーク音声（remote）は本文を外部に送るため使わない。
 export function localJapaneseVoices(voices) {
   return voices.filter((v) => v.lang?.startsWith('ja') && v.remote !== true);

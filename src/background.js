@@ -1,5 +1,7 @@
 import { pickVoice, ttsPlay, ttsStop } from './browser-voice.js';
 import { applyDictionary, mergeDictionaries, parseDictionary } from './dictionary.js';
+import { connect, savedVoice } from './engine.js';
+import { ENGINE_UNREACHABLE } from './http.js';
 import { Player } from './player.js';
 import {
   initialState,
@@ -10,13 +12,12 @@ import {
   onStop,
   onTabLoading,
 } from './playback-state.js';
-import { DEFAULTS, defaultSpeakerId } from './settings.js';
+import { DEFAULTS } from './settings.js';
 import { createStateStore } from './state-store.js';
 import { toUtterances } from './text.js';
-import { ENGINE_UNREACHABLE, getSpeakers } from './voicevox.js';
 
 const OFFSCREEN_URL = 'src/offscreen.html';
-const FALLBACK_NOTICE = 'VOICEVOX に接続できないため、ブラウザの音声で読み上げます';
+const FALLBACK_NOTICE = '音声エンジンに接続できないため、ブラウザの音声で読み上げます';
 
 // --- 状態（service worker が止まっても消えないよう storage.session に置く） ---
 
@@ -44,8 +45,9 @@ async function ensureOffscreen() {
   creatingOffscreen ??= chrome.offscreen
     .createDocument({
       url: OFFSCREEN_URL,
-      reasons: ['AUDIO_PLAYBACK'],
-      justification: '小説の本文を音声エンジンで合成した音声を再生するため',
+      // AUDIO_PLAYBACK だけだと、モデルの読み込みなどで無音が 30 秒続いたときに Chrome が閉じてしまう
+      reasons: ['AUDIO_PLAYBACK', 'BLOBS'],
+      justification: '小説の本文を音声エンジンで合成した音声（Blob）を再生するため',
     })
     .finally(() => {
       creatingOffscreen = null;
@@ -71,7 +73,7 @@ async function loadDictionary(workId) {
 }
 
 // 再生中の作品（辞書の変更をその場で反映するため）
-let currentWork = null; // { tabId, playId, workId }
+let currentWork = null; // { tabId, playId, workId, engineType }
 
 let browserSession = null; // { tabId, playId, voiceName, rate, dictionary }
 const browserPlayer = new Player({
@@ -90,12 +92,11 @@ async function stopAudio() {
   }
 }
 
-// 開始時に VOICEVOX に繋がればそれを、繋がらなければローカルの日本語音声を使う
+// 開始時に音声エンジンに繋がればそれを、繋がらなければローカルの日本語音声を使う
 async function chooseEngine(settings) {
   try {
-    const speakers = await getSpeakers(settings.engineUrl);
-    const speaker = settings.speaker ?? defaultSpeakerId(speakers);
-    return { kind: 'voicevox', settings: { ...settings, speaker } };
+    const { speed, paragraphPause } = settings;
+    return { kind: 'engine', settings: { ...(await connect(settings)), speed, paragraphPause } };
   } catch (error) {
     if (!error.unreachable) throw error;
     const voiceName = pickVoice(await chrome.tts.getVoices(), settings.browserVoice);
@@ -121,9 +122,9 @@ async function handlePlay(tabId, { texts, startIndex, workId }) {
     const dictionary = await loadDictionary(workId);
     const engine = await chooseEngine(settings);
     if (!(await stillCurrent())) return;
-    currentWork = { tabId, playId, workId };
+    currentWork = { tabId, playId, workId, engineType: settings.engineType };
 
-    if (engine.kind === 'voicevox') {
+    if (engine.kind === 'engine') {
       await sendToOffscreen({
         target: 'offscreen',
         type: 'start',
@@ -157,7 +158,8 @@ async function handlePlayerEvent({ tabId, playId, event, index, message }) {
     return;
   }
   if (!isCurrentPlay(await store.get(), tabId, playId)) return; // 止めた後に届いた古いイベント
-  if (event === 'reading') toTab(tabId, { type: 'reading', index });
+  if (event === 'waiting') toTab(tabId, { type: 'waiting' });
+  else if (event === 'reading') toTab(tabId, { type: 'reading', index });
   else if (event === 'ended') toTab(tabId, { type: 'episodeEnd' });
 }
 
@@ -209,7 +211,7 @@ chrome.tabs.onRemoved.addListener((tabId) => handleStop(tabId));
 
 // 再生中に設定画面で声・速度・段落の間・辞書を変えたら、その場で反映する（エンジンの URL は次の ▶ から）
 const LIVE_KEYS = {
-  sync: ['speaker', 'speed', 'paragraphPause', 'browserVoice'],
+  sync: ['speaker', 'openaiVoice', 'speed', 'paragraphPause', 'browserVoice'],
   local: ['dictGlobal', 'dictWorks'],
 };
 
@@ -226,12 +228,13 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
     browserSession = { ...browserSession, voiceName, rate: settings.speed, dictionary };
     browserPlayer.setParagraphPause(settings.paragraphPause * 1000);
   } else if (await hasOffscreen()) {
-    const { speaker, speed, paragraphPause } = settings;
+    const { speed, paragraphPause } = settings;
+    const voice = savedVoice(currentWork.engineType, settings);
     await chrome.runtime
       .sendMessage({
         target: 'offscreen',
         type: 'settings',
-        settings: { speaker, speed, paragraphPause, dictionary },
+        settings: { voice, speed, paragraphPause, dictionary },
       })
       .catch(() => {});
   }

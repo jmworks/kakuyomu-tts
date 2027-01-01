@@ -22,15 +22,29 @@
 <body>
 <h1>カクヨム読み上げ（非公式）</h1>
 
+<label for="engineType">音声エンジン</label>
+<select id="engineType">
+  <option value="voicevox">VOICEVOX（互換エンジンを含む）</option>
+  <option value="openai">OpenAI 互換 API（Irodori-TTS など）</option>
+</select>
+
 <label for="engineUrl">音声エンジンの URL</label>
 <input id="engineUrl" type="text" spellcheck="false" autocomplete="off">
 <button id="connect" type="button">接続して声の一覧を読み込む</button>
 <p id="status" class="status" role="status"></p>
 
-<label for="speaker">声（VOICEVOX）</label>
-<select id="speaker" disabled></select>
+<div id="openaiSection" hidden>
+  <label for="openaiModel">モデル</label>
+  <input id="openaiModel" type="text" list="openaiModels" spellcheck="false" autocomplete="off">
+  <datalist id="openaiModels"></datalist>
+  <p class="note">空欄ならエンジンの一覧の先頭を使います。変更は次に ▶ を押したときから反映されます。</p>
+</div>
 
-<label for="browserVoice">VOICEVOX が使えないときの声</label>
+<label for="speaker">声</label>
+<select id="speaker" disabled></select>
+<input id="openaiVoice" type="text" aria-label="声の名前" spellcheck="false" autocomplete="off" hidden>
+
+<label for="browserVoice">音声エンジンが使えないときの声</label>
 <select id="browserVoice"></select>
 <p class="note">端末内の日本語音声だけを表示しています。</p>
 
@@ -54,7 +68,7 @@
 <textarea id="dictGlobal" rows="6" spellcheck="false" placeholder="お主:おぬし"></textarea>
 <p id="dictGlobalCount" class="note"></p>
 
-<p class="note">声・速度・段落の間・辞書は、読み上げ中でも次の文から反映されます。音声エンジンの URL は次に ▶ を押したときから反映されます。同じ表記が両方の辞書にあるときは、作品の辞書を使います。</p>
+<p class="note">声・速度・段落の間・辞書は、読み上げ中でも次の文から反映されます。音声エンジンの種類と URL は次に ▶ を押したときから反映されます。同じ表記が両方の辞書にあるときは、作品の辞書を使います。</p>
 
 <script type="module" src="popup.js"></script>
 </body>

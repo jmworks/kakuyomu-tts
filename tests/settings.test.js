@@ -32,8 +32,12 @@ describe('defaultSpeakerId', () => {
 describe('DEFAULTS', () => {
   it('既定値', () => {
     expect(DEFAULTS).toEqual({
+      engineType: 'voicevox',
       engineUrl: 'http://127.0.0.1:50021',
       speaker: null,
+      openaiUrl: 'http://127.0.0.1:8088',
+      openaiModel: null,
+      openaiVoice: null,
       speed: 1.0,
       paragraphPause: 1.0,
       browserVoice: null,
